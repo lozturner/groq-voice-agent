@@ -186,6 +186,36 @@
         let lastResponse = '';
         let recognition;
         
+        // Request notification permission on load
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+        
+        function showNotification(title, body) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const notification = new Notification(title, {
+                    body: body,
+                    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎤</text></svg>',
+                    badge: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎤</text></svg>',
+                    requireInteraction: true
+                });
+                
+                notification.onclick = function() {
+                    window.focus();
+                    notification.close();
+                };
+            }
+        }
+        
+        function focusWindow() {
+            if (document.hidden) {
+                window.focus();
+                if (parent && parent !== window) {
+                    parent.focus();
+                }
+            }
+        }
+        
         if ('webkitSpeechRecognition' in window) {
             recognition = new webkitSpeechRecognition();
             recognition.continuous = true;
@@ -280,6 +310,16 @@
                     responseDiv.textContent = aiResponse;
                     replayBtn.disabled = false;
                     
+                    // Show notification if window is not focused
+                    if (document.hidden || !document.hasFocus()) {
+                        const preview = aiResponse.length > 100 ? aiResponse.substring(0, 100) + '...' : aiResponse;
+                        showNotification('AI Response Ready!', preview);
+                    }
+                    
+                    // Try to focus the window
+                    focusWindow();
+                    
+                    // Text-to-Speech
                     if ('speechSynthesis' in window) {
                         window.speechSynthesis.cancel();
                         const utterance = new SpeechSynthesisUtterance(aiResponse);
