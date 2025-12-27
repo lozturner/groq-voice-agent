@@ -19,7 +19,7 @@
             background: white;
             border-radius: 20px;
             padding: 40px;
-            max-width: 600px;
+            max-width: 700px;
             width: 100%;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
         }
@@ -29,6 +29,40 @@
             margin-bottom: 30px;
             font-size: 2.5em;
         }
+        .response-section {
+            order: -1;
+            margin-bottom: 25px;
+        }
+        #response {
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 12px;
+            min-height: 120px;
+            color: #2d3748;
+            line-height: 1.6;
+            font-size: 15px;
+            border: 2px solid #e2e8f0;
+        }
+        .replay-btn {
+            margin-top: 10px;
+            padding: 10px 20px;
+            background: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        .replay-btn:hover { background: #38a169; }
+        .replay-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
         .input-group {
             margin-bottom: 20px;
         }
@@ -37,57 +71,59 @@
             margin-bottom: 8px;
             color: #555;
             font-weight: 600;
+            font-size: 14px;
         }
         input, textarea {
             width: 100%;
             padding: 12px;
             border: 2px solid #ddd;
             border-radius: 8px;
-            font-size: 16px;
+            font-size: 15px;
             transition: border-color 0.3s;
+            font-family: inherit;
         }
         input:focus, textarea:focus {
             outline: none;
             border-color: #667eea;
         }
+        .button-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
         .btn {
-            width: 100%;
-            padding: 15px;
+            flex: 1;
+            padding: 14px;
             border: none;
             border-radius: 8px;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s;
-            margin-bottom: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
-        .btn-primary {
-            background: #667eea;
-            color: white;
-        }
-        .btn-primary:hover { background: #5568d3; }
-        .btn-success {
+        .btn-voice-start {
             background: #48bb78;
             color: white;
         }
-        .btn-success:hover { background: #38a169; }
-        .btn-danger {
+        .btn-voice-start:hover { background: #38a169; }
+        .btn-voice-stop {
             background: #f56565;
             color: white;
         }
-        .btn-danger:hover { background: #e53e3e; }
+        .btn-voice-stop:hover { background: #e53e3e; }
+        .btn-send {
+            background: #667eea;
+            color: white;
+            width: 100%;
+        }
+        .btn-send:hover { background: #5568d3; }
         .btn:disabled {
             opacity: 0.6;
             cursor: not-allowed;
-        }
-        #response {
-            margin-top: 20px;
-            padding: 20px;
-            background: #f7fafc;
-            border-radius: 8px;
-            min-height: 100px;
-            color: #2d3748;
-            line-height: 1.6;
         }
         .status {
             text-align: center;
@@ -95,6 +131,7 @@
             padding: 10px;
             border-radius: 8px;
             font-weight: 600;
+            font-size: 14px;
         }
         .status.listening {
             background: #c6f6d5;
@@ -110,6 +147,12 @@
     <div class="container">
         <h1>🎤 Groq Voice Agent</h1>
         
+        <div class="response-section">
+            <label>AI Response:</label>
+            <div id="response">Waiting for your message...</div>
+            <button class="replay-btn" id="replayBtn" disabled>🔊 Replay Response</button>
+        </div>
+        
         <div class="input-group">
             <label for="apiKey">Groq API Key:</label>
             <input type="password" id="apiKey" placeholder="Enter your Groq API key">
@@ -117,16 +160,17 @@
         
         <div class="input-group">
             <label for="prompt">Your Message:</label>
-            <textarea id="prompt" rows="4" placeholder="Type or speak your message..."></textarea>
+            <textarea id="prompt" rows="3" placeholder="Type or speak your message..."></textarea>
         </div>
         
-        <button class="btn btn-success" id="startVoice">🎤 Start Voice Input</button>
-        <button class="btn btn-danger" id="stopVoice" disabled>⏹️ Stop Voice Input</button>
-        <button class="btn btn-primary" id="sendBtn">Send Message</button>
+        <div class="button-row">
+            <button class="btn btn-voice-start" id="startVoice">🎤 Start Voice</button>
+            <button class="btn btn-voice-stop" id="stopVoice" disabled>⏹️ Stop Voice</button>
+        </div>
+        
+        <button class="btn btn-send" id="sendBtn">💬 Send Message</button>
         
         <div id="status" class="status" style="display:none;"></div>
-        
-        <div id="response"></div>
     </div>
 
     <script>
@@ -137,8 +181,11 @@
         const stopVoiceBtn = document.getElementById('stopVoice');
         const responseDiv = document.getElementById('response');
         const statusDiv = document.getElementById('status');
+        const replayBtn = document.getElementById('replayBtn');
         
+        let lastResponse = '';
         let recognition;
+        
         if ('webkitSpeechRecognition' in window) {
             recognition = new webkitSpeechRecognition();
             recognition.continuous = true;
@@ -180,6 +227,14 @@
             }
         });
         
+        replayBtn.addEventListener('click', () => {
+            if (lastResponse && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(lastResponse);
+                window.speechSynthesis.speak(utterance);
+            }
+        });
+        
         sendBtn.addEventListener('click', async () => {
             const apiKey = apiKeyInput.value.trim();
             const prompt = promptInput.value.trim();
@@ -195,6 +250,7 @@
             }
             
             sendBtn.disabled = true;
+            replayBtn.disabled = true;
             showStatus('Processing...', 'processing');
             responseDiv.textContent = 'Thinking...';
             
@@ -220,10 +276,12 @@
                 
                 if (data.choices && data.choices[0]) {
                     const aiResponse = data.choices[0].message.content;
+                    lastResponse = aiResponse;
                     responseDiv.textContent = aiResponse;
+                    replayBtn.disabled = false;
                     
-                    // Text-to-Speech
                     if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
                         const utterance = new SpeechSynthesisUtterance(aiResponse);
                         window.speechSynthesis.speak(utterance);
                     }
